@@ -1,6 +1,6 @@
 # Module 7 — Incident Detection
 
-## Status: NOT STARTED
+## Status: STARTED
 
 ## What You're Building
 

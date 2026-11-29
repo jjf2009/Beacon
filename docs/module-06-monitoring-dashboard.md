@@ -1,6 +1,6 @@
 # Module 6 — Monitoring Dashboard
 
-## Status: STARTED
+## Status: Done
 Resume with -c (or command below):
 agy --conversation=e71edd81-0e0f-4336-b4fc-19808a2f9765
 ## What You're Building
