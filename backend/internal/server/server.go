@@ -7,6 +7,7 @@ import (
 
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/project"
 	"github.com/jjf2009/beacon/backend/internal/stats"
 )
@@ -38,6 +39,14 @@ func New(addr string, db *sql.DB) *http.Server {
 	srepo := stats.NewRepository(db)
 	ssvc := stats.NewService(srepo, erepo)
 	router.HandleFunc("GET /api/endpoints/{id}/stats", stats.GetStats(ssvc))
+
+	//incident routes 
+	irepo :=incident.NewRepository(db)
+	isvc:=incident.NewService(irepo,erepo)
+	router.HandleFunc("GET /api/incidents",incident.ListOpen(isvc))
+	router.HandleFunc("GET /api/incidents/{id}",incident.GetById(isvc))
+	router.HandleFunc("PUT /api/incidents/{id}/status",incident.UpdateStatus(isvc))
+	router.HandleFunc("GET /api/endpoints/{id}/incidents",incident.ListByEndpoint(isvc))
 
 	router.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

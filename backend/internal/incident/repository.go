@@ -170,7 +170,6 @@ func (r *Repository) GetById(id string) (Incident, error) {
 }
 
 // UpdateStatus updates the status of an incident (e.g. 'investigating' or 'resolved').
-// DID NOT UNDERSTAND TTHE SQL QUIRES HERE 
 func (r *Repository) UpdateStatus(id string, status string) (Incident, error) {
 	query := `
 		UPDATE incidents
