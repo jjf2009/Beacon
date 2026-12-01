@@ -14,6 +14,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/config"
 	"github.com/jjf2009/beacon/backend/internal/database"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/server"
 	"github.com/jjf2009/beacon/backend/internal/worker"
 )
@@ -31,6 +32,8 @@ func main() {
 	// build repos here so they can be shared between server and worker
 	endpointRepo := endpoint.NewRepository(db)
 	checkRepo := check.NewRepository(db)
+	irepo :=incident.NewRepository(db)
+	isvc:=incident.NewService(irepo,endpointRepo)
 
 
 	// context that gets cancelled on Ctrl+C — signals both server and worker to stop
@@ -38,7 +41,7 @@ func main() {
 	defer cancel()
 
 	// start background worker — checks endpoints on a ticker
-	w := worker.New(endpointRepo, checkRepo)
+	w := worker.New(endpointRepo, checkRepo,isvc)
 	go w.Start(ctx)
 
 	srv := server.New(cfg.HTTPServer.Addr, db)

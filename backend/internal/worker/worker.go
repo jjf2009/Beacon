@@ -8,15 +8,17 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/incident"
 )
 
 type Worker struct {
 	endpointRepo *endpoint.Repository
 	checkRepo    *check.Repository
+	incidentSvc  *incident.Service
 }
 
-func New(endpointRepo *endpoint.Repository, checkRepo *check.Repository) *Worker {
-	return &Worker{endpointRepo: endpointRepo, checkRepo: checkRepo}
+func New(endpointRepo *endpoint.Repository, checkRepo *check.Repository,incidentSvc *incident.Service) *Worker {
+	return &Worker{endpointRepo: endpointRepo, checkRepo: checkRepo,incidentSvc: incidentSvc}
 }
 
 func (w *Worker) Start(ctx context.Context) {
@@ -56,6 +58,12 @@ func (w *Worker) runChecks() {
 			slog.Error("worker: failed to save check", "endpoint", ep.Name, "error", err)
 			continue // don't stop — keep checking remaining endpoints
 		}
+          if err := w.incidentSvc.EvaluateAfterCheck(ep.ID,result); 
+		  err != nil {
+		    slog.Error("worker: failed to evaluated last 3 results", "endpoint", ep.Name, "error", err)
+			continue // don't stop — keep checking remaining endpoints
+		  }
+		
 
 		slog.Info("worker: check done", "endpoint", ep.Name, "status", result.Status, "latency_ms", result.ResponseTime)
 	}
