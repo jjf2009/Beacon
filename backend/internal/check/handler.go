@@ -8,11 +8,12 @@ import (
 
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/utils/response"
 )
 
 // RunCheck manually triggers a health check for one endpoint and saves the result.
-func RunCheck(esvc *endpoint.Service, repo *Repository) http.HandlerFunc {
+func RunCheck(esvc *endpoint.Service, repo *Repository , incsvc *incident.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
@@ -33,6 +34,10 @@ func RunCheck(esvc *endpoint.Service, repo *Repository) http.HandlerFunc {
 			response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
 			return
 		}
+		if err := incsvc.EvaluateAfterCheck(ep.ID,result); 
+		  err != nil {
+		    slog.Error("worker: failed to evaluated last 3 results", "endpoint", ep.Name, "error", err)
+		  }
 
 		slog.Info("check completed", "endpoint", ep.Name, "status", result.Status, "latency_ms", result.ResponseTime)
 		response.WriteJson(w, http.StatusOK, saved)

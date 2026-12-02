@@ -8,17 +8,19 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/incident"
 )
 
 type Scheduler struct {
     mu        sync.Mutex
     jobs      map[string]*Job
     checkRepo *check.Repository
+    incidentSvc  *incident.Service
 }
 
 
-func New(repo *check.Repository) *Scheduler{
-    return &Scheduler{jobs: make(map[string]*Job),checkRepo: repo}
+func New(repo *check.Repository , incidentSvc *incident.Service) *Scheduler{
+    return &Scheduler{jobs: make(map[string]*Job),checkRepo: repo,incidentSvc: incidentSvc}
 }
 
 func (s *Scheduler) AddJob(ep endpoint.Endpoint) {
@@ -32,6 +34,12 @@ func (s *Scheduler) AddJob(ep endpoint.Endpoint) {
                 if _, err := s.checkRepo.Save(ep.ID,res); err != nil {   
                     slog.Error("scheduler: save failed", "error", err)
                 }
+            if err := s.incidentSvc.EvaluateAfterCheck(ep.ID,res); 
+		  err != nil {
+		    slog.Error("worker: failed to evaluated last 3 results", "endpoint", ep.Name, "error", err)
+			continue // don't stop — keep checking remaining endpoints
+		  }
+		
             case <-stop:
                 ticker.Stop()      
                 return

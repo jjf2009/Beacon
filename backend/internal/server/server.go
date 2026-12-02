@@ -32,7 +32,9 @@ func New(addr string, db *sql.DB) *http.Server {
 	// check routes — run a manual check + view history
 	crepo := check.NewRepository(db)
 	csvc := check.NewService(crepo, erepo)
-	router.HandleFunc("POST /api/endpoints/{id}/check", check.RunCheck(esvc, crepo))
+		irepo :=incident.NewRepository(db)
+	isvc:=incident.NewService(irepo,erepo)
+	router.HandleFunc("POST /api/endpoints/{id}/check", check.RunCheck(esvc, crepo,isvc))
 	router.HandleFunc("GET /api/endpoints/{id}/checks", check.ListChecks(csvc))
 
 	// stats routes
@@ -41,8 +43,7 @@ func New(addr string, db *sql.DB) *http.Server {
 	router.HandleFunc("GET /api/endpoints/{id}/stats", stats.GetStats(ssvc))
 
 	//incident routes 
-	irepo :=incident.NewRepository(db)
-	isvc:=incident.NewService(irepo,erepo)
+
 	router.HandleFunc("GET /api/incidents",incident.ListOpen(isvc))
 	router.HandleFunc("GET /api/incidents/{id}",incident.GetById(isvc))
 	router.HandleFunc("PUT /api/incidents/{id}/status",incident.UpdateStatus(isvc))
