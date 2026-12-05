@@ -28,6 +28,7 @@ type Config struct {
 	Env string `yaml:"env" env:"ENV" env-required:"true" `
 	HTTPServer `yaml:"http_server"`
 	Database   `yaml:"database"`
+	DiscordWebHook string `yaml:"discordwebhook"`
 }
 
 func MustLoad() *Config{
