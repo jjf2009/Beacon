@@ -24,10 +24,7 @@ func NewService(repo *Repository, endpointRepo *endpoint.Repository, alerter ale
 	}
 }
 
-// EvaluateAfterCheck is called after every check result is recorded.
-// Detection rules:
-// - 3 consecutive DOWN checks -> create OPEN incident (with deduplication).
-// - 1 UP check (while an incident is open) -> auto-resolve to RESOLVED.
+
 func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResult) error {
 	switch result.Status {
 	case "down":
