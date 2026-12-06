@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 	"github.com/jjf2009/beacon/backend/internal/incident"
@@ -12,7 +13,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/stats"
 )
 
-func New(addr string, db *sql.DB) *http.Server {
+func New(addr string, db *sql.DB, alerter alerting.Alerter) *http.Server {
 	router := http.NewServeMux()
 
 	// project routes
@@ -32,8 +33,8 @@ func New(addr string, db *sql.DB) *http.Server {
 	// check routes — run a manual check + view history
 	crepo := check.NewRepository(db)
 	csvc := check.NewService(crepo, erepo)
-		irepo :=incident.NewRepository(db)
-	isvc:=incident.NewService(irepo,erepo)
+	irepo := incident.NewRepository(db)
+	isvc := incident.NewService(irepo, erepo, alerter)
 	router.HandleFunc("POST /api/endpoints/{id}/check", check.RunCheck(esvc, crepo,isvc))
 	router.HandleFunc("GET /api/endpoints/{id}/checks", check.ListChecks(csvc))
 

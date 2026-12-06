@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/config"
 	"github.com/jjf2009/beacon/backend/internal/database"
@@ -32,8 +33,9 @@ func main() {
 	// build repos here so they can be shared between server and worker
 	endpointRepo := endpoint.NewRepository(db)
 	checkRepo := check.NewRepository(db)
-	irepo :=incident.NewRepository(db)
-	isvc:=incident.NewService(irepo,endpointRepo)
+	alerter := alerting.NewDiscordAlerter(cfg.DiscordWebHook)
+	irepo := incident.NewRepository(db)
+	isvc := incident.NewService(irepo, endpointRepo, alerter)
 
 
 	// context that gets cancelled on Ctrl+C — signals both server and worker to stop
@@ -44,7 +46,7 @@ func main() {
 	w := worker.New(endpointRepo, checkRepo,isvc)
 	go w.Start(ctx)
 
-	srv := server.New(cfg.HTTPServer.Addr, db)
+	srv := server.New(cfg.HTTPServer.Addr, db, alerter)
 	slog.Info("server started", "addr", cfg.HTTPServer.Addr)
 
 	go func() {

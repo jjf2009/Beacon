@@ -3,7 +3,9 @@ package incident
 import (
 	"fmt"
 	"log/slog"
+	"time"
 
+	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 )
@@ -11,12 +13,14 @@ import (
 type Service struct {
 	repo         *Repository
 	endpointRepo *endpoint.Repository
+	alerter      alerting.Alerter
 }
 
-func NewService(repo *Repository, endpointRepo *endpoint.Repository) *Service {
+func NewService(repo *Repository, endpointRepo *endpoint.Repository, alerter alerting.Alerter) *Service {
 	return &Service{
 		repo:         repo,
 		endpointRepo: endpointRepo,
+		alerter:      alerter,
 	}
 }
 
@@ -48,6 +52,19 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 					return fmt.Errorf("failed to create incident: %w", err)
 				}
 				slog.Warn("incident opened", "endpoint_id", endpointID, "incident_id", created.ID)
+
+				if s.alerter != nil {
+					ep, err := s.endpointRepo.GetById(endpointID)
+					if err != nil {
+						slog.Error("failed to fetch endpoint for alert", "endpoint_id", endpointID, "error", err)
+					} else {
+						go func() {
+							if err := s.alerter.SendIncidentAlert(created.ID, created.StartedAt, ep); err != nil {
+								slog.Error("failed to send incident alert", "incident_id", created.ID, "error", err)
+							}
+						}()
+					}
+				}
 			}
 		}
 
@@ -64,6 +81,23 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 				return fmt.Errorf("failed to resolve incident: %w", err)
 			}
 			slog.Info("incident auto-resolved", "endpoint_id", endpointID, "incident_id", resolved.ID)
+
+			if s.alerter != nil {
+				ep, err := s.endpointRepo.GetById(endpointID)
+				if err != nil {
+					slog.Error("failed to fetch endpoint for resolved alert", "endpoint_id", endpointID, "error", err)
+				} else {
+					resolvedAt := time.Now()
+					if resolved.ResolvedAt != nil {
+						resolvedAt = *resolved.ResolvedAt
+					}
+					go func() {
+						if err := s.alerter.SendResolvedAlert(resolved.ID, resolvedAt, ep); err != nil {
+							slog.Error("failed to send resolved alert", "incident_id", resolved.ID, "error", err)
+						}
+					}()
+				}
+			}
 		}
 	}
 
