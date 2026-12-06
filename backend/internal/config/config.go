@@ -21,6 +21,10 @@ type Database struct {
     Name     string `yaml:"name" env:"DB_NAME"`
 }
 
+type Redis struct {
+	Addr string `yaml:"addr" env:"REDIS_ADDR"`
+}
+
 
 // env-default:"production"
 
@@ -28,6 +32,7 @@ type Config struct {
 	Env string `yaml:"env" env:"ENV" env-required:"true" `
 	HTTPServer `yaml:"http_server"`
 	Database   `yaml:"database"`
+	Redis      `yaml:"redis"`
 	DiscordWebHook string `yaml:"discordwebhook" env:"DISCORD_WEBHOOK_URL"`
 }
 

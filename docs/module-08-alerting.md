@@ -1,6 +1,6 @@
 # Module 8 — Alerting
 
-## Status: NOT STARTED
+## Status: DONE
 
 ## What You're Building
 

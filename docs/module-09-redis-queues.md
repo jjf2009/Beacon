@@ -1,6 +1,6 @@
 # Module 9 — Redis & Queues
 
-## Status: NOT STARTED
+## Status: STARTED
 
 ## What You're Building
 
