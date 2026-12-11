@@ -20,7 +20,7 @@ import (
 )
 
 const maxAttempts = 3
-// I need to understand this code 
+
 func main() {
 	cfg := config.MustLoad()
 
