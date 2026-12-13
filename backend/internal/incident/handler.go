@@ -35,7 +35,7 @@ func GetById(svc *Service) http.HandlerFunc {
 			return
 		}
 
-		incident, err := svc.GetById(id)
+		incident, err := svc.GetDetailById(id)
 		if err != nil {
 			slog.Error("failed to get incident", "incident_id", id, "error", err)
 			if strings.Contains(err.Error(), "not found") {

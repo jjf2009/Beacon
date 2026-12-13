@@ -7,19 +7,22 @@ import (
 
 	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/checker"
+	"github.com/jjf2009/beacon/backend/internal/deployment"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 )
 
 type Service struct {
 	repo         *Repository
 	endpointRepo *endpoint.Repository
+	deployRepo   *deployment.Repository
 	alerter      alerting.Alerter
 }
 
-func NewService(repo *Repository, endpointRepo *endpoint.Repository, alerter alerting.Alerter) *Service {
+func NewService(repo *Repository, endpointRepo *endpoint.Repository, deployRepo *deployment.Repository, alerter alerting.Alerter) *Service {
 	return &Service{
 		repo:         repo,
 		endpointRepo: endpointRepo,
+		deployRepo:   deployRepo,
 		alerter:      alerter,
 	}
 }
@@ -109,6 +112,29 @@ func (s *Service) ListOpen() ([]Incident, error) {
 // GetById returns a single incident by ID.
 func (s *Service) GetById(id string) (Incident, error) {
 	return s.repo.GetById(id)
+}
+
+// GetDetailById returns an incident correlated with the most recent deployment before it started.
+func (s *Service) GetDetailById(id string) (IncidentDetail, error) {
+	inc, err := s.repo.GetById(id)
+	if err != nil {
+		return IncidentDetail{}, err
+	}
+
+	detail := IncidentDetail{Incident: inc}
+
+	if s.endpointRepo != nil && s.deployRepo != nil {
+		ep, err := s.endpointRepo.GetById(inc.EndpointID)
+		if err == nil {
+			deploy, err := s.deployRepo.GetLatestBefore(ep.ProjectID, inc.StartedAt)
+			if err == nil && deploy != nil {
+				detail.RecentDeploy = deploy
+				detail.TimeSinceDeploy = inc.StartedAt.Sub(deploy.DeployedAt).Round(time.Second).String()
+			}
+		}
+	}
+
+	return detail, nil
 }
 
 // UpdateStatus updates the status of an incident ('open', 'investigating', 'resolved').

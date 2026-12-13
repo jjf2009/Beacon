@@ -18,6 +18,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/server"
 	"github.com/jjf2009/beacon/backend/internal/worker"
+	redis "github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -35,7 +36,7 @@ func main() {
 	checkRepo := check.NewRepository(db)
 	alerter := alerting.NewDiscordAlerter(cfg.DiscordWebHook)
 	irepo := incident.NewRepository(db)
-	isvc := incident.NewService(irepo, endpointRepo, alerter)
+	isvc := incident.NewService(irepo, endpointRepo, nil, alerter)
 
 
 	// context that gets cancelled on Ctrl+C — signals both server and worker to stop
@@ -46,7 +47,13 @@ func main() {
 	w := worker.New(endpointRepo, checkRepo,isvc)
 	go w.Start(ctx)
 
-	srv := server.New(cfg.HTTPServer.Addr, db, alerter)
+	var rdb *redis.Client
+	if cfg.Redis.Addr != "" {
+		rdb = redis.NewClient(&redis.Options{Addr: cfg.Redis.Addr})
+		defer rdb.Close()
+	}
+
+	srv := server.New(cfg.HTTPServer.Addr, db, alerter, rdb)
 	slog.Info("server started", "addr", cfg.HTTPServer.Addr)
 
 	go func() {

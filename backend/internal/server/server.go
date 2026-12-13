@@ -7,13 +7,16 @@ import (
 
 	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/check"
+	"github.com/jjf2009/beacon/backend/internal/deployment"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/project"
 	"github.com/jjf2009/beacon/backend/internal/stats"
+	"github.com/jjf2009/beacon/backend/internal/status"
+	redis "github.com/redis/go-redis/v9"
 )
 
-func New(addr string, db *sql.DB, alerter alerting.Alerter) *http.Server {
+func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *http.Server {
 	router := http.NewServeMux()
 
 	// project routes
@@ -30,11 +33,21 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter) *http.Server {
 	router.HandleFunc("GET /api/endpoints/{id}", endpoint.GetById(esvc))
 	router.HandleFunc("DELETE /api/endpoints/{id}", endpoint.Delete(esvc))
 
+	// deployment routes
+	drepo := deployment.NewRepository(db)
+	dsvc := deployment.NewService(drepo)
+	router.HandleFunc("POST /api/projects/{id}/deployments", deployment.Create(dsvc))
+	router.HandleFunc("GET /api/projects/{id}/deployments", deployment.ListByProject(dsvc))
+
 	// check routes — run a manual check + view history
 	crepo := check.NewRepository(db)
 	csvc := check.NewService(crepo, erepo)
 	irepo := incident.NewRepository(db)
-	isvc := incident.NewService(irepo, erepo, alerter)
+	isvc := incident.NewService(irepo, erepo, drepo, alerter)
+
+	// public status route (no auth)
+	stsvc := status.NewService(erepo, irepo, rdb)
+	router.HandleFunc("GET /api/public/status", status.GetPublicStatus(stsvc))
 	router.HandleFunc("POST /api/endpoints/{id}/check", check.RunCheck(esvc, crepo,isvc))
 	router.HandleFunc("GET /api/endpoints/{id}/checks", check.ListChecks(csvc))
 

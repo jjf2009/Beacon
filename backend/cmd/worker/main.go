@@ -45,7 +45,7 @@ func main() {
 	checkRepo := check.NewRepository(db)
 	incidentRepo := incident.NewRepository(db)
 	alerter := alerting.NewDiscordAlerter(cfg.DiscordWebHook)
-	incidentSvc := incident.NewService(incidentRepo, endpointRepo, alerter)
+	incidentSvc := incident.NewService(incidentRepo, endpointRepo, nil, alerter)
 
 	q := queue.NewRedisQueue(rdb, "check_jobs")
 
