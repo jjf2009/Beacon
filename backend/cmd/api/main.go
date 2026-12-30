@@ -21,17 +21,17 @@ import (
 	redis "github.com/redis/go-redis/v9"
 )
 
+
+
+
 func main() {
 	cfg := config.MustLoad()
-
 	db, err := database.New(cfg)
 	if err != nil {
 		slog.Error("failed to connect to database", "error", err)
 		os.Exit(1)
 	}
 	defer db.Close()
-
-	// build repos here so they can be shared between server and worker
 	endpointRepo := endpoint.NewRepository(db)
 	checkRepo := check.NewRepository(db)
 	alerter := alerting.NewDiscordAlerter(cfg.DiscordWebHook)
@@ -39,11 +39,9 @@ func main() {
 	isvc := incident.NewService(irepo, endpointRepo, nil, alerter)
 
 
-	// context that gets cancelled on Ctrl+C — signals both server and worker to stop
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	// start background worker — checks endpoints on a ticker
 	w := worker.New(endpointRepo, checkRepo,isvc)
 	go w.Start(ctx)
 
@@ -62,7 +60,7 @@ func main() {
 		}
 	}()
 
-	// block until context is cancelled (Ctrl+C / SIGTERM)
+
 	<-ctx.Done()
 	slog.Info("shutting down")
 

@@ -13,11 +13,14 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/project"
 	"github.com/jjf2009/beacon/backend/internal/stats"
 	"github.com/jjf2009/beacon/backend/internal/status"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	redis "github.com/redis/go-redis/v9"
 )
 
 func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *http.Server {
 	router := http.NewServeMux()
+
+	
 
 	// project routes
 	prepo := project.NewRepository(db)
@@ -67,6 +70,8 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+
+	router.Handle("GET /metrics", promhttp.Handler()).
 
 	return &http.Server{
 		Addr:         addr,
