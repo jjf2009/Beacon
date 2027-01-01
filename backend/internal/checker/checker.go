@@ -3,7 +3,8 @@ package checker
 import (
 	"net/http"
 	"time"
-    m "github.com/jjf2009/beacon/backend/internal/metrics/metrics.go" 
+
+	"github.com/jjf2009/beacon/backend/internal/metrics"
 )
 
 type CheckResult struct {
@@ -29,9 +30,8 @@ func Check(url string) CheckResult {
 
 	// network-level failure: DNS error, connection refused, timeout, etc.
 	// no HTTP response at all — status code is 0
-
-    m.RecordCheck(resp.StatusCode,responseTime)
 	if err != nil {
+		metrics.RecordCheck("down", float64(responseTime))
 		return CheckResult{
 			Status:       "down",
 			StatusCode:   0,
@@ -44,6 +44,7 @@ func Check(url string) CheckResult {
 
 	// HTTP error: server responded but with a failure status code (4xx, 5xx)
 	if resp.StatusCode >= 400 {
+		metrics.RecordCheck("down", float64(responseTime))
 		return CheckResult{
 			Status:       "down",
 			StatusCode:   resp.StatusCode,
@@ -53,6 +54,7 @@ func Check(url string) CheckResult {
 	}
 
 	// success: server responded with 2xx or 3xx
+	metrics.RecordCheck("up", float64(responseTime))
 	return CheckResult{
 		Status:       "up",
 		StatusCode:   resp.StatusCode,

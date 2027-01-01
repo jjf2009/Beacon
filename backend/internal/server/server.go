@@ -71,7 +71,7 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	router.Handle("GET /metrics", promhttp.Handler()).
+	router.Handle("GET /metrics", promhttp.Handler())
 
 	return &http.Server{
 		Addr:         addr,
