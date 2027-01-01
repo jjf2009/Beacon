@@ -9,6 +9,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/deployment"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
+	"github.com/jjf2009/beacon/backend/internal/metrics"
 )
 
 type Service struct {
@@ -47,11 +48,13 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 
 			// Only open a new incident if there is none active
 			if activeIncident == nil {
+
 				created, err := s.repo.Create(endpointID)
 				if err != nil {
 					return fmt.Errorf("failed to create incident: %w", err)
 				}
 				slog.Warn("incident opened", "endpoint_id", endpointID, "incident_id", created.ID)
+				metrics.ActiveIncident.Inc()
 
 				if s.alerter != nil {
 					ep, err := s.endpointRepo.GetById(endpointID)
@@ -81,7 +84,7 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 				return fmt.Errorf("failed to resolve incident: %w", err)
 			}
 			slog.Info("incident auto-resolved", "endpoint_id", endpointID, "incident_id", resolved.ID)
-
+            metrics.ActiveIncident.Dec()
 			if s.alerter != nil {
 				ep, err := s.endpointRepo.GetById(endpointID)
 				if err != nil {

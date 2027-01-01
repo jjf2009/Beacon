@@ -26,7 +26,6 @@ func (w *Worker) Start(ctx context.Context) {
 	defer ticker.Stop()
 
 	slog.Info("worker started, checking endpoints every 60s")
-
 	for {
 		select {
 		case <-ctx.Done():

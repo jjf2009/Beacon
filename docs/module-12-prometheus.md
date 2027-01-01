@@ -28,11 +28,11 @@ Logs = events. Metrics = aggregates.
 ## Beacon Metrics to Expose
 
 ```
-beacon_checks_total{status="up"}        counter  total UP checks
-beacon_checks_total{status="down"}      counter  total DOWN checks
-beacon_check_duration_ms               histogram  check response times
-beacon_active_incidents                gauge      current open incidents
-beacon_endpoints_total                 gauge      registered endpoint count
+beacon_checks_total{status="up"}      done   counter  total UP checks
+beacon_checks_total{status="down"} doen     counter  total DOWN checks
+beacon_check_duration_ms    done           histogram  check response times
+beacon_active_incidents    done            gauge      current open incidents
+beacon_endpoints_total           done      gauge      registered endpoint count
 beacon_worker_jobs_processed_total     counter    queue jobs processed
 beacon_worker_jobs_failed_total        counter    queue jobs failed
 ```

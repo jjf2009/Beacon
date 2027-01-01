@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/jjf2009/beacon/backend/internal/metrics"
 	"github.com/jjf2009/beacon/backend/internal/utils/response"
 )
 
@@ -53,6 +54,7 @@ func Create(svc *Service) http.HandlerFunc {
 		}
 
 		slog.Info("endpoint created", "name", ep.Name)
+		metrics.TotalEndpoints.Inc()
 		response.WriteJson(w, http.StatusCreated, ep)
 	}
 }
@@ -87,6 +89,7 @@ func Delete(svc *Service) http.HandlerFunc {
 			response.WriteJson(w, http.StatusNotFound, response.GeneralError(err))
 			return // ← was missing
 		}
+		metrics.TotalEndpoints.Dec()
 		response.WriteJson(w, http.StatusOK, ep)
 	}
 }

@@ -71,6 +71,24 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
+	router.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := db.PingContext(r.Context()); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			w.Write([]byte(`{"status":"error","database":"down"}`))
+			return
+		}
+		if rdb != nil {
+			if err := rdb.Ping(r.Context()).Err(); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				w.Write([]byte(`{"status":"error","redis":"down"}`))
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"status":"ok"}`))
+	})
+
 	router.Handle("GET /metrics", promhttp.Handler())
 
 	return &http.Server{

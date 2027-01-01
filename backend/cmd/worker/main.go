@@ -15,6 +15,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/database"
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 	"github.com/jjf2009/beacon/backend/internal/incident"
+	"github.com/jjf2009/beacon/backend/internal/metrics"
 	"github.com/jjf2009/beacon/backend/internal/queue"
 	redis "github.com/redis/go-redis/v9"
 )
@@ -76,8 +77,10 @@ func main() {
 		}
 
 		result := checker.Check(job.URL)
+		metrics.TotalJobs.Inc()
 
 		if _, err := checkRepo.Save(job.EndpointId, result); err != nil {
+			metrics.JobsFailed.Inc()
 			slog.Error("worker: failed to save check", "endpoint_id", job.EndpointId, "error", err)
 		}
 
@@ -94,11 +97,15 @@ func main() {
 		)
 
 		// Retry failed checks up to maxAttempts
-		if result.Status == "down" && job.Attempt < maxAttempts {
-			job.Attempt++
-			job.EnqueuedAt = time.Now()
-			if err := q.Enqueue(ctx, *job); err != nil {
-				slog.Error("worker: failed to re-enqueue job", "endpoint_id", job.EndpointId, "attempt", job.Attempt, "error", err)
+		if result.Status == "down" {
+			if job.Attempt < maxAttempts {
+				job.Attempt++
+				job.EnqueuedAt = time.Now()
+				if err := q.Enqueue(ctx, *job); err != nil {
+					slog.Error("worker: failed to re-enqueue job", "endpoint_id", job.EndpointId, "attempt", job.Attempt, "error", err)
+				}
+			} else {
+				metrics.JobsFailed.Inc()
 			}
 		}
 	}
