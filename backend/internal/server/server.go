@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jjf2009/beacon/backend/internal/alertchannel"
 	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/check"
 	"github.com/jjf2009/beacon/backend/internal/deployment"
@@ -42,11 +43,18 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *
 	router.HandleFunc("POST /api/projects/{id}/deployments", deployment.Create(dsvc))
 	router.HandleFunc("GET /api/projects/{id}/deployments", deployment.ListByProject(dsvc))
 
+	// alert channel routes (per-project Discord/Slack webhooks)
+	acrepo := alertchannel.NewRepository(db)
+	acsvc := alertchannel.NewService(acrepo)
+	router.HandleFunc("POST /api/projects/{id}/alert-channels", alertchannel.Create(acsvc))
+	router.HandleFunc("GET /api/projects/{id}/alert-channels", alertchannel.ListByProject(acsvc))
+	router.HandleFunc("DELETE /api/alert-channels/{id}", alertchannel.Delete(acsvc))
+
 	// check routes — run a manual check + view history
 	crepo := check.NewRepository(db)
 	csvc := check.NewService(crepo, erepo)
 	irepo := incident.NewRepository(db)
-	isvc := incident.NewService(irepo, erepo, drepo, alerter)
+	isvc := incident.NewService(irepo, erepo, drepo, acrepo, alerter)
 
 	// public status route (no auth)
 	stsvc := status.NewService(erepo, irepo, rdb)
@@ -93,9 +101,22 @@ func New(addr string, db *sql.DB, alerter alerting.Alerter, rdb *redis.Client) *
 
 	return &http.Server{
 		Addr:         addr,
-		Handler:      router,
+		Handler:      withCORS(router),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
+}
+
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/jjf2009/beacon/backend/internal/endpoint"
 	"github.com/jjf2009/beacon/backend/internal/incident"
 	"github.com/jjf2009/beacon/backend/internal/server"
+	"github.com/jjf2009/beacon/backend/internal/telemetry"
 	"github.com/jjf2009/beacon/backend/internal/worker"
 	redis "github.com/redis/go-redis/v9"
 )
@@ -26,6 +27,18 @@ import (
 
 func main() {
 	cfg := config.MustLoad()
+
+	tp, err := telemetry.InitTracer("beacon-api")
+	if err != nil {
+		slog.Error("failed to initialize tracer", "error", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := tp.Shutdown(context.Background()); err != nil {
+			slog.Error("failed to shutdown tracer", "error", err)
+		}
+	}()
+
 	db, err := database.New(cfg)
 	if err != nil {
 		slog.Error("failed to connect to database", "error", err)
@@ -36,7 +49,7 @@ func main() {
 	checkRepo := check.NewRepository(db)
 	alerter := alerting.NewDiscordAlerter(cfg.DiscordWebHook)
 	irepo := incident.NewRepository(db)
-	isvc := incident.NewService(irepo, endpointRepo, nil, alerter)
+	isvc := incident.NewService(irepo, endpointRepo, nil, nil, alerter)
 
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

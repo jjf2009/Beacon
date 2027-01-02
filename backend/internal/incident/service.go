@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jjf2009/beacon/backend/internal/alertchannel"
 	"github.com/jjf2009/beacon/backend/internal/alerting"
 	"github.com/jjf2009/beacon/backend/internal/checker"
 	"github.com/jjf2009/beacon/backend/internal/deployment"
@@ -13,18 +14,26 @@ import (
 )
 
 type Service struct {
-	repo         *Repository
-	endpointRepo *endpoint.Repository
-	deployRepo   *deployment.Repository
-	alerter      alerting.Alerter
+	repo             *Repository
+	endpointRepo     *endpoint.Repository
+	deployRepo       *deployment.Repository
+	alertChannelRepo *alertchannel.Repository
+	alerter          alerting.Alerter
 }
 
-func NewService(repo *Repository, endpointRepo *endpoint.Repository, deployRepo *deployment.Repository, alerter alerting.Alerter) *Service {
+func NewService(
+	repo *Repository,
+	endpointRepo *endpoint.Repository,
+	deployRepo *deployment.Repository,
+	alertChannelRepo *alertchannel.Repository,
+	alerter alerting.Alerter,
+) *Service {
 	return &Service{
-		repo:         repo,
-		endpointRepo: endpointRepo,
-		deployRepo:   deployRepo,
-		alerter:      alerter,
+		repo:             repo,
+		endpointRepo:     endpointRepo,
+		deployRepo:       deployRepo,
+		alertChannelRepo: alertChannelRepo,
+		alerter:          alerter,
 	}
 }
 
@@ -56,18 +65,7 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 				slog.Warn("incident opened", "endpoint_id", endpointID, "incident_id", created.ID)
 				metrics.ActiveIncident.Inc()
 
-				if s.alerter != nil {
-					ep, err := s.endpointRepo.GetById(endpointID)
-					if err != nil {
-						slog.Error("failed to fetch endpoint for alert", "endpoint_id", endpointID, "error", err)
-					} else {
-						go func() {
-							if err := s.alerter.SendIncidentAlert(created.ID, created.StartedAt, ep); err != nil {
-								slog.Error("failed to send incident alert", "incident_id", created.ID, "error", err)
-							}
-						}()
-					}
-				}
+				s.notifyIncidentOpened(endpointID, created)
 			}
 		}
 
@@ -84,23 +82,8 @@ func (s *Service) EvaluateAfterCheck(endpointID string, result checker.CheckResu
 				return fmt.Errorf("failed to resolve incident: %w", err)
 			}
 			slog.Info("incident auto-resolved", "endpoint_id", endpointID, "incident_id", resolved.ID)
-            metrics.ActiveIncident.Dec()
-			if s.alerter != nil {
-				ep, err := s.endpointRepo.GetById(endpointID)
-				if err != nil {
-					slog.Error("failed to fetch endpoint for resolved alert", "endpoint_id", endpointID, "error", err)
-				} else {
-					resolvedAt := time.Now()
-					if resolved.ResolvedAt != nil {
-						resolvedAt = *resolved.ResolvedAt
-					}
-					go func() {
-						if err := s.alerter.SendResolvedAlert(resolved.ID, resolvedAt, ep); err != nil {
-							slog.Error("failed to send resolved alert", "incident_id", resolved.ID, "error", err)
-						}
-					}()
-				}
-			}
+			metrics.ActiveIncident.Dec()
+			s.notifyIncidentResolved(endpointID, resolved)
 		}
 	}
 
@@ -161,4 +144,70 @@ func (s *Service) ListByEndpoint(endpointID string) ([]Incident, error) {
 	}
 
 	return s.repo.ListByEndpoint(endpointID)
+}
+
+func (s *Service) alertersForProject(projectID string) []alerting.Alerter {
+	var alerters []alerting.Alerter
+
+	if s.alertChannelRepo != nil {
+		channels, err := s.alertChannelRepo.ListByProject(projectID)
+		if err != nil {
+			slog.Error("failed to list alert channels for project", "project_id", projectID, "error", err)
+		} else {
+			for _, ch := range channels {
+				switch ch.Type {
+				case "discord":
+					alerters = append(alerters, alerting.NewDiscordAlerter(ch.WebhookURL))
+				case "slack":
+					alerters = append(alerters, alerting.NewSlackAlerter(ch.WebhookURL))
+				}
+			}
+		}
+	}
+
+	// Fall back to global alerter if no per-project channels are configured
+	if len(alerters) == 0 && s.alerter != nil {
+		alerters = append(alerters, s.alerter)
+	}
+
+	return alerters
+}
+
+func (s *Service) notifyIncidentOpened(endpointID string, created Incident) {
+	ep, err := s.endpointRepo.GetById(endpointID)
+	if err != nil {
+		slog.Error("failed to fetch endpoint for alert", "endpoint_id", endpointID, "error", err)
+		return
+	}
+
+	for _, a := range s.alertersForProject(ep.ProjectID) {
+		a := a
+		go func() {
+			if err := a.SendIncidentAlert(created.ID, created.StartedAt, ep); err != nil {
+				slog.Error("failed to send incident alert", "incident_id", created.ID, "error", err)
+			}
+		}()
+	}
+}
+
+func (s *Service) notifyIncidentResolved(endpointID string, resolved Incident) {
+	ep, err := s.endpointRepo.GetById(endpointID)
+	if err != nil {
+		slog.Error("failed to fetch endpoint for resolved alert", "endpoint_id", endpointID, "error", err)
+		return
+	}
+
+	resolvedAt := time.Now()
+	if resolved.ResolvedAt != nil {
+		resolvedAt = *resolved.ResolvedAt
+	}
+
+	for _, a := range s.alertersForProject(ep.ProjectID) {
+		a := a
+		go func() {
+			if err := a.SendResolvedAlert(resolved.ID, resolvedAt, ep); err != nil {
+				slog.Error("failed to send resolved alert", "incident_id", resolved.ID, "error", err)
+			}
+		}()
+	}
 }
